@@ -12,11 +12,9 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.event.ActionListener;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.awt.event.ActionEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -154,44 +152,18 @@ public class FolderCopierFrame extends JFrame {
                     return;
                 }
 
-                File srcDir = new File(srcPath);
-
-                if (!srcDir.exists()) {
-                    JOptionPane.showMessageDialog(null, "Source directory does not exist.");
-                    return;
-                }
-
-                FolderCopier folderCopier = new FolderCopier();
-                boolean overwrite = false;
-                boolean hasConflictingFiles = false;
-
-                for (String destPath : destPaths) {
-                    File destDir = new File(destPath); // Use the entire path as the destination
-                    hasConflictingFiles |= folderCopier.checkForConflictingFiles(srcDir, destDir, prefix);
-                }
-
-                if (hasConflictingFiles) {
-                    int result = JOptionPane.showConfirmDialog(null, 
-                        "Some files have the same name and will be overwritten. Continue with operation?", 
-                        "Warning", 
-                        JOptionPane.YES_NO_OPTION);
-
-                    if (result == JOptionPane.YES_OPTION) {
-                        overwrite = true;
-                    } else {
-                        JOptionPane.showMessageDialog(null, "Operation canceled.");
-                        return;
-                    }
-                }
-
                 try {
-                    for (String destPath : destPaths) {
-                        File destDir = new File(destPath);
-                        folderCopier.copyDir(srcDir, destDir, prefix, overwrite);
-                    }
-                    JOptionPane.showMessageDialog(null, "Copied successfully.");
+                    List<Path> destinations = destPaths.stream().map(Path::of).toList();
+                    boolean copied = FolderCopier.copy(Path.of(srcPath), destinations, prefix,
+                        () -> JOptionPane.showConfirmDialog(FolderCopierFrame.this,
+                            "Copy to " + destinations.size() + " folder(s)? Existing files will not be overwritten.",
+                            "Confirm copy", JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION);
+                    if (copied) JOptionPane.showMessageDialog(FolderCopierFrame.this, "Copied successfully.");
+                } catch (InvalidPathException ex) {
+                    JOptionPane.showMessageDialog(FolderCopierFrame.this, "Please enter valid folder paths.");
                 } catch (IOException ex) {
-                    JOptionPane.showMessageDialog(null, "An error occurred: " + ex.getMessage());
+                    JOptionPane.showMessageDialog(FolderCopierFrame.this,
+                        "Copy did not complete. Check destination folders for any files already copied.\n" + ex.getMessage());
                 }
             }
         });
@@ -234,58 +206,4 @@ public class FolderCopierFrame extends JFrame {
         destinationPanel.repaint();
     }
 
-    class FolderCopier {
-
-        public void copyDir(File src, File dest, String prefix, boolean overwrite) throws IOException {
-            if (!dest.exists()) {
-                dest.mkdirs(); // Create all necessary directories
-            }
-
-            if (src.isDirectory()) {
-                String[] files = src.list();
-                if (files != null) {
-                    for (String fileName : files) {
-                        File srcFile = new File(src, fileName);
-                        File destFile = new File(dest, (prefix != null ? prefix : "") + fileName);
-
-                        if (srcFile.isDirectory()) {
-                            copyDir(srcFile, destFile, prefix, overwrite);
-                        } else {
-                            if (destFile.exists() && !overwrite) {
-                                continue; // Skip existing files if not overwriting
-                            }
-                            fileCopy(srcFile, destFile);
-                        }
-                    }
-                }
-            } else {
-                fileCopy(src, dest);
-            }
-        }
-
-        private void fileCopy(File src, File dest) throws IOException {
-            try (InputStream in = new FileInputStream(src);
-                 OutputStream out = new FileOutputStream(dest)) {
-
-                byte[] buffer = new byte[1024];
-                int length;
-                while ((length = in.read(buffer)) > 0) {
-                    out.write(buffer, 0, length);
-                }
-            }
-        }
-
-        public boolean checkForConflictingFiles(File srcDir, File destDir, String prefix) {
-            String[] files = srcDir.list();
-            if (files != null) {
-                for (String fileName : files) {
-                    File destFile = new File(destDir, (prefix != null ? prefix : "") + fileName);
-                    if (destFile.exists()) {
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-    }
 }

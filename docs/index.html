@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Folder Copier is a local Java desktop utility with copy-only safeguards.">
+  <title>Folder Copier | Local Java utility</title>
+  <style>
+    :root{color-scheme:light;--paper:#f0f5f4;--white:#fff;--ink:#172c2e;--muted:#435f62;--accent:#126858;--line:#cadad8}
+    *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.65 system-ui,sans-serif}
+    main,footer{width:min(100% - 2rem,48rem);margin-inline:auto}
+    header,section{padding:clamp(1rem,4vw,2rem);margin-block:1rem;background:var(--white);border:1px solid var(--line);border-radius:1rem}
+    h1,h2{line-height:1.15;margin:.35em 0}h1{font-size:clamp(2rem,9vw,4rem)}
+    .kicker{color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem}
+    a{color:var(--accent);font-weight:650}nav{display:flex;gap:1rem;flex-wrap:wrap}
+    pre{padding:1rem;overflow:auto;background:#1c3336;color:#fff;border-radius:.7rem}
+    code{font-family:ui-monospace,Consolas,monospace}footer{color:var(--muted)}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">Local desktop utility · Java 17+</p>
+    <h1>Folder Copier</h1>
+    <p>Copy the contents of one folder to several destinations, preserving subfolders and optionally prefixing filenames. No uploads, overwrites or delete mode.</p>
+    <nav aria-label="Project links">
+      <a href="#run">Run from source</a>
+      <a href="https://github.com/linux-cmd/folder-copier">GitHub repository</a>
+    </nav>
+  </header>
+  <section id="run">
+    <h2>Run from the repository</h2>
+    <p>Install a JDK 17 or newer. From the root of the current source checkout, run:</p>
+    <pre><code>mkdir build
+javac --release 17 -d build FolderCopier_Program/src/FolderCopier.java FolderCopier_Program/src/FolderCopierFrame.java
+java -cp build FolderCopierFrame</code></pre>
+    <p>This is a guide, not a web app or a binary installer. Don't run the historical alpha binaries.</p>
+  </section>
+  <section>
+    <h2>Copy with confidence</h2>
+    <ol>
+      <li>Select a source folder and one or more new or empty destination folders outside it.</li>
+      <li>Optionally enter a simple file prefix such as <code>backup-</code>.</li>
+      <li>Start the copy and confirm. Canceling at that prompt writes nothing.</li>
+    </ol>
+    <p>Links and overlapping paths are rejected. Once copying begins it cannot be canceled from the app. A failed copy can leave new files behind; check the destination and retry to a new folder.</p>
+  </section>
+  <section>
+    <h2>Verified on Windows</h2>
+    <p>The included synthetic smoke test checks nested file contents, prefixing, multiple destinations, confirmation, and preservation of existing files.</p>
+    <p><a href="https://github.com/linux-cmd/folder-copier#verify-the-safety-checks">Run the smoke test</a></p>
+  </section>
+</main>
+<footer><p>Folder Copier · Open-source Java Swing project</p></footer>
+</body>
+</html>
