@@ -29,9 +29,6 @@ public class FolderCopierFrame extends JFrame {
     private List<JTextField> destinationFields;
     private JPanel destinationPanel;
 
-    /**
-     * Launch the application.
-     */
     public static void main(String[] args) {
         EventQueue.invokeLater(new Runnable() {
             public void run() {
@@ -45,15 +42,12 @@ public class FolderCopierFrame extends JFrame {
         });
     }
 
-    /**
-     * Create the frame.
-     */
     public FolderCopierFrame() {
         setTitle("[Abhijay] - Folder Copier");
         destinationFields = new ArrayList<>();
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setBounds(100, 100, 600, 600); // Increased height to accommodate more fields
+        setBounds(100, 100, 600, 600);
         contentPane = new JPanel();
         contentPane.setBorder(new EmptyBorder(5, 5, 5, 5));
         setContentPane(contentPane);
@@ -88,18 +82,17 @@ public class FolderCopierFrame extends JFrame {
             }
         });
 
-        // Create a scroll pane for the destination panel
+        // Extra destinations should scroll into view, not push the copy button offscreen.
         JScrollPane scrollPane = new JScrollPane();
         scrollPane.setBounds(10, 82, 560, 250);
         contentPane.add(scrollPane);
 
-        // Destination panel inside the scroll pane
         destinationPanel = new JPanel();
         destinationPanel.setLayout(null);
         scrollPane.setViewportView(destinationPanel);
-        destinationPanel.setPreferredSize(new Dimension(550, 250)); // Initial size, will increase as fields are added
+        destinationPanel.setPreferredSize(new Dimension(550, 250));
 
-        addDestinationField(); // Initial destination field
+        addDestinationField();
 
         JButton btnAddDestination = new JButton("Add Destination");
         btnAddDestination.setBounds(10, 334, 150, 30);
@@ -138,7 +131,7 @@ public class FolderCopierFrame extends JFrame {
                     return;
                 }
 
-                // Collect all destination paths
+                // An extra blank row is fine; only filled-in destinations count.
                 List<String> destPaths = new ArrayList<>();
                 for (JTextField destField : destinationFields) {
                     String destPath = destField.getText();
@@ -170,7 +163,7 @@ public class FolderCopierFrame extends JFrame {
     }
 
     private void addDestinationField() {
-        int yOffset = destinationFields.size() * 70; // Increased spacing between fields
+        int yOffset = destinationFields.size() * 70;
         destinationPanel.setPreferredSize(new Dimension(550, yOffset + 100));
 
         JTextArea txtrDestination = new JTextArea();
