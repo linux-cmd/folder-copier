@@ -1,151 +1,140 @@
-import java.io.File;
-import java.io.FileInputStream;
-	import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
-import java.util.Scanner;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.BooleanSupplier;
 
-public class FolderCopier {
+/** Copy-only engine shared by the Swing entry point and the smoke test. */
+public final class FolderCopier {
+    private FolderCopier() {}
 
-    public void FolderCopierProgram() {
-        Scanner scanner = new Scanner(System.in);
-        
-        System.out.println("What is the path of the folder that you would wish to copy?");
-        String folderPath = scanner.nextLine();
+    private record Entry(Path source, Path relative, boolean directory) {}
 
-        System.out.println("What do you want the name of the copied folder to be?");
-        String folderName = scanner.nextLine();
+    /** Returns false if the operator declines. No file is created before confirmation. */
+    static boolean copy(Path source, List<Path> destinations, String prefix,
+                        BooleanSupplier confirm) throws IOException {
+        Objects.requireNonNull(confirm);
+        if (destinations.isEmpty()) throw new IOException("Select a destination folder.");
+        if (!prefix.matches("[A-Za-z0-9._ -]*")) {
+            throw new IOException("Use only letters, digits, spaces, periods, underscores or hyphens in the prefix.");
+        }
+        Path from = source.toAbsolutePath().normalize();
+        if (!checkDirectoryPath(from)) throw new IOException("Source folder does not exist.");
 
-        System.out.println("What is the path of the folder that you would like to copy in? (Leave blank if same path as copied folder)");
-        String copyPath = scanner.nextLine();
-
-        System.out.println("Enter the prefix you want for the copied files:");
-        String prefix = scanner.nextLine();
-
-        File srcDir = new File(folderPath);
-        File destDir;
-        
-        if (copyPath.isBlank()) {
-            destDir = new File(srcDir.getParent() + "/" + folderName);
-        } else {
-            destDir = new File(copyPath + "/" + folderName);
+        List<Path> outputs = new ArrayList<>();
+        for (Path destination : destinations) {
+            Path to = destination.toAbsolutePath().normalize();
+            checkTarget(from, to, outputs);
+            outputs.add(to);
         }
 
-        if (!srcDir.exists()) {
-            System.out.println("Source directory does not exist.");
-        } else {
-            boolean overwrite = false;
-            boolean hasConflictingFiles = false;
-
-            if (destDir.exists()) {
-                hasConflictingFiles = checkForConflictingFiles(srcDir, destDir, prefix);
-
-                if (hasConflictingFiles) {
-                    System.out.println("Some files have the same name and will be overwritten. Continue with operation? Y/N");
-                    String response = scanner.nextLine().toLowerCase();
-
-                    if (response.equals("y")) {
-                        overwrite = true;
-                    } else {
-                        System.out.println("Operation canceled.");
-                        scanner.close();
-                        return;
-                    }
-                }
+        List<Entry> entries = new ArrayList<>();
+        Set<Path> mapped = new HashSet<>();
+        Files.walkFileTree(from, new SimpleFileVisitor<>() {
+            @Override public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) throws IOException {
+                requirePlain(dir, attrs);
+                if (!dir.equals(from)) add(dir, from.relativize(dir), true);
+                return FileVisitResult.CONTINUE;
             }
 
-            try {
-                FolderCopier folderCopier = new FolderCopier();
-                folderCopier.copyDir(srcDir, destDir, prefix, overwrite);
-                System.out.println("Copied successfully");
+            @Override public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                requirePlain(file, attrs);
+                if (!attrs.isRegularFile()) throw new IOException("Only regular files can be copied: " + file);
+                String name = prefix + file.getFileName();
+                if (!prefix.isEmpty() && name.matches("(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?")) {
+                    throw new IOException("The prefix creates a reserved Windows filename: " + name);
+                }
+                try {
+                    add(file, from.relativize(file.resolveSibling(name)), false);
+                } catch (InvalidPathException ex) {
+                    throw new IOException("The prefix creates an invalid filename.", ex);
+                }
+                return FileVisitResult.CONTINUE;
+            }
 
-                System.out.println("Would you like to delete the copied folder now? Y/N");
-                String deleteFolder = scanner.nextLine().toLowerCase();
+            private void add(Path file, Path relative, boolean directory) throws IOException {
+                if (!mapped.add(relative)) {
+                    throw new IOException("The prefix creates a collision: " + relative);
+                }
+                entries.add(new Entry(file, relative, directory));
+            }
+        });
 
-                if (deleteFolder.equals("y")) {
-                    boolean isDeleted = folderCopier.deleteDir(destDir);
-                    if (isDeleted) {
-                        System.out.println("Copied folder deleted successfully.");
-                    } else {
-                        System.out.println("Failed to delete the copied folder. (Folder might already be deleted)");
-                    }
+        if (!confirm.getAsBoolean()) return false;
+        // Check every destination again after the prompt before creating anything.
+        for (Path to : outputs) checkTarget(from, to, List.of());
+        for (Path to : outputs) {
+            Files.createDirectories(to);
+            for (Entry item : entries) {
+                Path target = to.resolve(item.relative);
+                checkDirectoryPath(target.getParent());
+                if (item.directory) {
+                    Files.createDirectory(target);
                 } else {
-                    System.out.println("Program finished.");
-                }
-            } catch (IOException e) {
-                System.err.println("An error occurred during the copying process: " + e.getMessage());
-            } finally {
-                scanner.close();
-            }
-        }
-    }
-
-    public void copyDir(File src, File dest, String prefix, boolean overwrite) throws IOException {
-        if (src.isDirectory()) {
-            if (!dest.exists()) {
-                dest.mkdir();
-                System.out.println("Directory copied from " + src + " to " + dest);
-            }
-
-            String[] files = src.list();
-            if (files != null) {
-                for (String fileName : files) {
-                    File srcFile = new File(src, fileName);
-                    File destFile;
-                    if (srcFile.isDirectory()) {
-                        destFile = new File(dest, fileName);
-                    } else {
-                        destFile = new File(dest, prefix + fileName);
-
-                        if (destFile.exists() && !overwrite) {
-                            System.out.println("File " + destFile.getName() + " already exists. Skipping.");
-                            continue;
-                        }
+                    if (!item.source.toRealPath().equals(item.source)) {
+                        throw new IOException("The source changed during the copy: " + item.source);
                     }
-                    copyDir(srcFile, destFile, prefix, overwrite);
-                }
-            }
-        } else {
-            fileCopy(src, dest);
-        }
-    }
-
-    private void fileCopy(File src, File dest) throws IOException {
-        try (InputStream in = new FileInputStream(src);
-             OutputStream out = new FileOutputStream(dest)) {
-
-            byte[] buffer = new byte[1024];
-            int length;
-            while ((length = in.read(buffer)) > 0) {
-                out.write(buffer, 0, length);
-            }
-        }
-        System.out.println("File copied from " + src + " to " + dest);
-    }
-
-    public boolean deleteDir(File dir) {
-        if (dir.isDirectory()) {
-            File[] files = dir.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    deleteDir(file);
+                    try (InputStream in = Files.newInputStream(item.source, LinkOption.NOFOLLOW_LINKS)) {
+                        // No REPLACE_EXISTING: a late conflict still cannot overwrite a file.
+                        Files.copy(in, target);
+                    }
                 }
             }
         }
-        return dir.delete();
+        return true;
     }
 
-    private static boolean checkForConflictingFiles(File srcDir, File destDir, String prefix) {
-        String[] files = srcDir.list();
-        if (files != null) {
-            for (String fileName : files) {
-                File destFile = new File(destDir, prefix + fileName);
-                if (destFile.exists()) {
-                    return true;
+    private static void checkTarget(Path from, Path to, List<Path> outputs) throws IOException {
+        if (overlap(from, to) || outputs.stream().anyMatch(path -> overlap(path, to))) {
+            throw new IOException("Source and destination folders cannot match or contain one another.");
+        }
+        if (checkDirectoryPath(to)) {
+            try (var contents = Files.newDirectoryStream(to)) {
+                if (contents.iterator().hasNext()) {
+                    throw new IOException("Choose a new or empty destination; existing files are never overwritten: " + to);
                 }
             }
         }
-        return false;
+    }
+
+    private static boolean overlap(Path a, Path b) {
+        return a.startsWith(b) || b.startsWith(a);
+    }
+
+    private static void requirePlain(Path path, BasicFileAttributes attrs) throws IOException {
+        if (attrs.isSymbolicLink() || attrs.isOther() || !path.toRealPath().equals(path)) {
+            throw new IOException("Links and redirected paths are not supported: " + path);
+        }
+    }
+
+    /** Check the whole path, including existing ancestors; false means the tail is absent. */
+    private static boolean checkDirectoryPath(Path path) throws IOException {
+        Path current = path.getRoot();
+        for (Path part : path) {
+            current = current.resolve(part);
+            try {
+                BasicFileAttributes attrs = Files.readAttributes(current, BasicFileAttributes.class,
+                                                                  LinkOption.NOFOLLOW_LINKS);
+                requirePlain(current, attrs);
+                if (!attrs.isDirectory()) throw new IOException("Not a directory: " + current);
+            } catch (NoSuchFileException ex) {
+                return false;
+            } catch (AccessDeniedException ex) {
+                throw new IOException("Cannot inspect folder: " + current, ex);
+            }
+        }
+        return true;
     }
 }

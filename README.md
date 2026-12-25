@@ -1,37 +1,36 @@
-# Folder Copier Tool
+# Folder Copier
 
-A Java-based GUI application for copying folders with optional file prefixes and auto-folder creation.
+A small, local Java Swing utility that copies a folder's contents into one or more **new or empty** destinations. It preserves subfolders and can add a prefix to file names, not folder names.
 
-## Contents
+## Run from source
 
-### General
-- **Folder Copier Tool**: A Java Swing application to facilitate copying directories with optional file prefixing.
-- **Features**: Allows specifying source and destination paths, adding multiple destination folders, and optionally setting file prefixes.
+Install a **JDK 17 or newer**. Open a terminal at the repository root and run:
 
-### Features
-- **Source Folder Path**: Specify the folder you want to copy from.
-- **Destination Folder Paths**: Add multiple destination paths where the folder will be copied.
-- **File Prefix**: Optionally add a prefix to the copied files.
-- **Auto Folder Creation**: Creates necessary folders in destination paths if they don't exist.
-- **Conflict Handling**: Optionally overwrite files with the same name and handle conflicting files.
-- **Delete Prompt**: Option to delete the copied folder after the operation (can be disabled).
+```text
+mkdir build
+javac --release 17 -d build FolderCopier_Program/src/FolderCopier.java FolderCopier_Program/src/FolderCopierFrame.java
+java -cp build FolderCopierFrame
+```
 
-### Usage
-1. **Set Source Path**: Enter or browse to select the source folder.
-2. **Add Destination Paths**: Specify one or more destination folders.
-3. **Set File Prefix**: Optionally enter a prefix for file names.
-4. **Start Copy**: Initiate the copy operation.
-5. **Delete Option**: Decide whether to delete the copied folder after completion.
+The historical alpha ZIPs and checked-in build output predate these safeguards. Build the current source; don't run the old compiled copies. No installer or other dependency is required.
 
-### Example
-1. Launch the application.
-2. Set the source folder.
-3. Add destination folders where the copy will be made.
-4. Enter a prefix if needed.
-5. Click "Start Copy" to perform the operation.
+## Copy a folder
 
-### License
-MIT
+1. Select the source folder. Choose one or more **new or empty** destinations outside it. The app copies the source's *contents* directly into each destination.
+2. Leave the optional prefix blank or enter a filename prefix such as `backup-`.
+3. Select **Start Copy**. If the selected folders are correct, confirm the copy. Canceling or closing that prompt creates nothing.
 
-### Contribution
-Feel free to make a pull request.
+The app never replaces or deletes files. It rejects existing files, overlapping selections and symlinks/redirected paths. It copies contents, not original permissions or timestamps. Cancellation is only **before** copying begins. If it fails mid-copy, some new files may remain: inspect the destination and use a fresh empty folder to retry. Don't move files or links in either tree while the copy runs.
+
+## Verify the safety checks
+
+From the repository root, after compiling the app above:
+
+```text
+javac --release 17 -cp build -d build tests/FolderCopierSmoke.java
+java -cp build FolderCopierSmoke
+```
+
+This smoke test uses disposable synthetic files only. It checks nested copy and prefixing, multiple destinations, cancellation, overlapping paths, existing destination data, and a conflict introduced during confirmation. Tested on Windows with JDK 21 targeting Java 17 bytecode.
+
+[Static guide](docs/index.html) · [MIT license](LICENSE)
